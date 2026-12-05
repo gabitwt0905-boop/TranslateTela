@@ -4,6 +4,9 @@ on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,3 +36,11 @@ jobs:
         with:
           name: tradutor-de-tela-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publicar Release com o APK
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk tradutor-de-tela.apk
+          gh release create "v1-${{ github.run_number }}" tradutor-de-tela.apk --title "Tradutor de tela v1-${{ github.run_number }}" --notes "APK de teste"
