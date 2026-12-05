@@ -20,7 +20,14 @@ jobs:
           gradle-version: 8.9
 
       - name: Compilar
-        run: gradle assembleDebug --no-daemon
+        shell: bash
+        run: gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Mostrar erros
+        if: failure()
+        shell: bash
+        run: |
+          grep -E "^e: |error:|What went wrong|Execution failed|Could not|A problem occurred" -A3 build.log | head -40 | sed 's/%/%25/g' | while IFS= read -r l; do echo "::error::$l"; done
 
       - uses: actions/upload-artifact@v4
         with:
