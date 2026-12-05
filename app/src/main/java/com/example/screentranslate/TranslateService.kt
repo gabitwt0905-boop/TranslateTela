@@ -46,10 +46,10 @@ class TranslateService : Service() {
     companion object {
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_DATA = "data"
-        private const val ACTION_STOP = "stop"
+        const val ACTION_STOP = "stop"
+        @Volatile var running = false
         private const val CHANNEL_ID = "screen_translate"
         private const val NOTIF_ID = 1
-        private val TARGET = TranslateLanguage.PORTUGUESE
     }
 
     private lateinit var wm: WindowManager
@@ -111,6 +111,7 @@ class TranslateService : Service() {
             }, handler)
         }
 
+        running = true
         setupCapture()
         showBubble()
         return START_NOT_STICKY
@@ -242,8 +243,8 @@ class TranslateService : Service() {
                 val src = TranslateLanguage.fromLanguageTag(code)
                 if (code == "und" || src == null) {
                     finishWith("Idioma não reconhecido")
-                } else if (src == TARGET) {
-                    finishWith("O texto já está em português")
+                } else if (src == Prefs.target(this)) {
+                    finishWith("O texto já está no idioma de destino")
                 } else {
                     translateBlocks(src, text.textBlocks)
                 }
@@ -253,11 +254,12 @@ class TranslateService : Service() {
 
     private fun translateBlocks(src: String, all: List<Text.TextBlock>) {
         val blocks = all.filter { it.boundingBox != null }
-        val translator = translators.getOrPut(src) {
+        val target = Prefs.target(this)
+        val translator = translators.getOrPut("$src>$target") {
             Translation.getClient(
                 TranslatorOptions.Builder()
                     .setSourceLanguage(src)
-                    .setTargetLanguage(TARGET)
+                    .setTargetLanguage(target)
                     .build()
             )
         }
@@ -336,9 +338,9 @@ class TranslateService : Service() {
             PendingIntent.FLAG_IMMUTABLE
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("Tradutor de tela ativo")
+            .setContentTitle("Tradução de tela ativa")
             .setContentText("Toque na bolha para traduzir")
-            .setSmallIcon(android.R.drawable.ic_menu_search)
+            .setSmallIcon(R.drawable.ic_translate)
             .addAction(
                 Notification.Action.Builder(
                     Icon.createWithResource(this, android.R.drawable.ic_delete),
@@ -349,6 +351,7 @@ class TranslateService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         stopping = true
         bubble?.let { runCatching { wm.removeView(it) } }
         overlay?.let { runCatching { wm.removeView(it) } }
